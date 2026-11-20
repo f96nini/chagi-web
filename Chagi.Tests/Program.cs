@@ -139,6 +139,37 @@ var specTable = IndividualAttemptTableService.Build([
 Check(specTable.Select(row => (row.Name, row.Position, row.Best))
     .SequenceEqual(new[] { ("Alpha", 1, (decimal?)180), ("Beta", 2, (decimal?)175), ("Gamma", 0, (decimal?)null) }),
     "Spec table keeps one row per participant and ranks only the highest cleared height");
+var vsSofie = new Competitor { FirstName = "Sofie", LastName = "Eliasson", Team = "Frölunda" };
+var vsDonia = new Competitor { FirstName = "Donia", LastName = "Al-Debis", Team = "Bohus" };
+var vsDate = new DateTime(2026, 11, 7);
+var vsPower = "Kross Damer Yngre Juniorer";
+var vsSpec = "Spec. Damer Yngre Juniorer";
+var vsHistory = new[] { new CompetitionMatchHistory(vsDate, "Swedish ITF Open", [
+    new DivisionMatch { MatchId = 41662, Finished = 1, Discipline = "POWER", Category = vsPower,
+        RedId = 41662, RedParticipant = "Donia Al-Debis - Bohus", RedPoints = 5836,
+        IndividualScores = [new() { Points = 5836, Eligible = true }] },
+    new DivisionMatch { MatchId = 41663, Finished = 1, Discipline = "POWER", Category = vsPower,
+        RedId = 41663, RedParticipant = "Sofie Eliasson - Frölunda", RedPoints = 7003,
+        IndividualScores = [new() { Points = 7003, Eligible = true }] },
+    new DivisionMatch { MatchId = 41821, Finished = 1, Discipline = "SPEC_TECH", Category = vsSpec,
+        RedId = 41821, RedParticipant = "Donia Al-Debis - Bohus", RedPoints = 0,
+        IndividualScores = [new() { Points = 0, Eligible = true, Cleared = false }] },
+    new DivisionMatch { MatchId = 41822, Finished = 1, Discipline = "SPEC_TECH", Category = vsSpec,
+        RedId = 41822, RedParticipant = "Sofie Eliasson - Frölunda", RedPoints = 1,
+        HighestClearedHeightCm = 180,
+        IndividualScores = [new() { Points = 1, HeightCm = 180, Eligible = true, Cleared = true }] }
+]) };
+var vsResults = HeadToHeadCalculator.Build(vsSofie, vsHistory, [vsSofie, vsDonia]);
+var vsPowerMeeting = vsResults.Single(s => s.Discipline == CompetitionDisciplineE.Kross).Opponents.Single().Meetings.Single();
+Check(vsPowerMeeting.Outcome == HeadToHeadOutcome.Win && vsPowerMeeting.HasDetailedResult &&
+    vsPowerMeeting.FighterPoints == 7003 && vsPowerMeeting.OpponentPoints == 5836,
+    "Ljungby Kross uses detailed points when both fighters have no medal placement");
+Check(HeadToHeadCalculator.Build(vsDonia, vsHistory, [vsSofie, vsDonia])
+    .Single(s => s.Discipline == CompetitionDisciplineE.Kross).Opponents.Single().Losses == 1,
+    "Ljungby Kross reverse VS gives Donia a loss");
+Check(vsResults.Single(s => s.Discipline == CompetitionDisciplineE.Specialtekniker)
+    .Opponents.Single().Meetings.Single().Outcome == HeadToHeadOutcome.Win,
+    "Spec compares a cleared height against a recorded failed attempt");
 var lf = Encoding.UTF8.GetBytes("svenska åäö\nresultat\n");
 Check(DataIntegrity.MatchesChecksum(lf, new() { Path = "results/test.txt", Sha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("svenska åäö\r\nresultat\r\n"))) }), "The shared checksum accepts GitHub LF against publisher CRLF hashes");
 foreach (var invalid in new[] { "../private.txt", "results/../private.txt", "https://elsewhere/file.txt", "results/file.txt?x=1", "results//file.txt" })

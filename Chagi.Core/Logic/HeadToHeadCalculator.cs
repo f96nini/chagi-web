@@ -48,7 +48,7 @@ public static class HeadToHeadCalculator
                         isRed ? match.BlueFlags : match.RedFlags, null, null));
             }
 
-            // Spec and power breaking compare one final placement per shared category, never match points.
+            // Individual attempts are one shared category, not separate head-to-head matches.
             foreach (var category in matches.Where(m => m.IsIndividualAttempt).GroupBy(m => Normalize(m.Category)))
             {
                 var first = category.First();
@@ -57,13 +57,41 @@ public static class HeadToHeadCalculator
                     .Select(p => p!).DistinctBy(ParticipantIdentity).ToList();
                 if (!participants.Any(p => ParticipantIdentity(p) == identity)) continue;
                 var fighterPlacement = GetPlacement(identity, competition, first.Category);
+                var fighterResult = GetIndividualResult(identity);
                 foreach (var opponent in participants.Where(p => ParticipantIdentity(p) != identity))
                 {
                     var opponentPlacement = GetPlacement(ParticipantIdentity(opponent), competition, first.Category);
+                    var opponentResult = GetIndividualResult(ParticipantIdentity(opponent));
+                    var distinctPlacements = ComparePlacements(fighterPlacement, opponentPlacement) != HeadToHeadOutcome.Draw;
+                    var hasComparableResults = fighterResult.HasValue && opponentResult.HasValue;
                     Add(first.Discipline == "SPEC_TECH" ? CompetitionDisciplineE.Specialtekniker : CompetitionDisciplineE.Kross,
                         opponent, new(competition.Date, competition.Name, first.Category,
-                            ComparePlacements(fighterPlacement, opponentPlacement), true,
-                            null, null, null, null, fighterPlacement, opponentPlacement));
+                            distinctPlacements || !hasComparableResults
+                                ? ComparePlacements(fighterPlacement, opponentPlacement)
+                                : Compare(fighterResult, opponentResult, lowerWins: false),
+                            distinctPlacements || !hasComparableResults,
+                            hasComparableResults ? fighterResult : null,
+                            hasComparableResults ? opponentResult : null,
+                            null, null, fighterPlacement, opponentPlacement));
+                }
+
+                decimal? GetIndividualResult(string participant)
+                {
+                    var attempts = category.Where(m => ParticipantIdentity(m.RedParticipant) == participant).ToList();
+                    if (first.Discipline != "SPEC_TECH")
+                        return attempts.Where(m => m.HasIndividualResults)
+                            .SelectMany(m => m.IndividualScores)
+                            .Where(score => score.Eligible && score.Points.HasValue)
+                            .Max(score => score.Points);
+
+                    var heights = attempts.Where(m => m.Finished == 1)
+                        .Select(m => m.HighestClearedHeightCm ??
+                            m.IndividualScores.Where(score => score.Eligible && score.Cleared == true)
+                                .Max(score => score.HeightCm))
+                        .Max();
+                    if (heights.HasValue) return heights;
+                    return attempts.Any(m => m.Finished == 1 && m.RedPoints == 0 &&
+                        m.IndividualScores.Any(score => score.Eligible && score.Points.HasValue)) ? 0 : null;
                 }
             }
         }
