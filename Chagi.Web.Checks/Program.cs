@@ -182,6 +182,24 @@ Check(specTable.ShowResultColumn &&
 var incompleteTable = IndividualResultRankingService.Build(powerDivision, powerStarts.SkipLast(1));
 Check(incompleteTable.ShowResultColumn && incompleteTable.Rows.Last().Placement == 0,
     "Incomplete individual records display known values without inventing a medal");
+var scoredDivision = new CompetitionDivisionEntry { Discipline = CompetitionDisciplineE.Kross, Results =
+    [new() { CompetitorName = "Medal", Team = "Testklubb", Placement = 3 },
+     new() { CompetitorName = "Alpha", Team = "Testklubb", Placement = 0 },
+     new() { CompetitorName = "Bertil", Team = "Testklubb", Placement = 4 },
+     new() { CompetitorName = "Charlie", Team = "Testklubb", Placement = 0 },
+     new() { CompetitorName = "Zoe", Team = "Testklubb", Placement = 0 }] };
+var expectedScoredOrder = new[] { "Medal", "Zoe", "Bertil", "Alpha", "Charlie" };
+var scoredPower = IndividualResultRankingService.Build(scoredDivision, [
+    IndividualStart("POWER", 1, "Medal", 5), IndividualStart("POWER", 2, "Alpha", 10),
+    IndividualStart("POWER", 3, "Bertil", 20), IndividualStart("POWER", 4, "Zoe", 30)]);
+Check(scoredPower.Rows.Select(row => row.Participant.CompetitorName).SequenceEqual(expectedScoredOrder),
+    "Power class results keep medal places and sort everyone else by result");
+scoredDivision.Discipline = CompetitionDisciplineE.Specialtekniker;
+var scoredSpec = IndividualResultRankingService.Build(scoredDivision, [
+    IndividualStart("SPEC_TECH", 1, "Medal", 1, 120), IndividualStart("SPEC_TECH", 2, "Alpha", 1, 130),
+    IndividualStart("SPEC_TECH", 3, "Bertil", 1, 140), IndividualStart("SPEC_TECH", 4, "Zoe", 1, 160)]);
+Check(scoredSpec.Rows.Select(row => row.Participant.CompetitorName).SequenceEqual(expectedScoredOrder),
+    "Spec class results keep medal places and sort everyone else by cleared height");
 var jirugiDivision = new CompetitionDivisionEntry { Discipline = CompetitionDisciplineE.Specialtekniker, Results =
     [new() { CompetitorName = "Gordana Ceprnja", Team = "Göteborg Phoenix", Placement = 1 },
      new() { CompetitorName = "Rebecca Nickless", Team = "Kokkedal", Placement = 2 },

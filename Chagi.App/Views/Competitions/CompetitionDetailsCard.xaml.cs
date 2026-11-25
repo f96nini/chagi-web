@@ -119,7 +119,8 @@ public partial class CompetitionDetailsCard : ContentView
         _showResultColumn = table?.ShowResultColumn == true;
         ResultHeader.IsVisible = _showResultColumn;
         var rows = table?.Rows ?? Division.Results.Select(result => new IndividualResultRow(result, null, result.Placement)).ToList();
-        var ordered = rows.OrderBy(row => row.Placement > 0 ? row.Placement : int.MaxValue).ToList();
+        var ordered = rows.OrderBy(row => row.Placement is >= 1 and <= 3 || (!_showResultColumn && row.Placement > 0)
+            ? row.Placement : int.MaxValue).ToList();
         var visible = ordered.Count <= 4 ? ordered : ordered.Where(row => row.Placement is >= 1 and <= 3).ToList();
         foreach (var result in visible)
         {

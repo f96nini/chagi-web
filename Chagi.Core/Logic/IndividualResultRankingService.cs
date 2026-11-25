@@ -30,7 +30,10 @@ public static class IndividualResultRankingService
         }).ToList();
         var hasResult = rows.Any(row => row.Result.HasValue);
         if (!hasResult) return OriginalRows(division);
-        return new(true, rows);
+        return new(true, rows
+            .OrderBy(row => row.Placement is >= 1 and <= 3 ? 0 : 1)
+            .ThenByDescending(row => row.Placement is >= 1 and <= 3 ? null : row.Result)
+            .ToList());
     }
 
     static IndividualResultTable OriginalRows(CompetitionDivisionEntry division) =>
