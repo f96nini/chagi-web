@@ -35,6 +35,8 @@ var count = 0;
 void Check(bool condition, string message) { if (!condition) throw new Exception(message); count++; Console.WriteLine("PASS: " + message); }
 var home = await Render<Chagi.Web.Pages.Home>();
 Check(home.Contains("Testcup") && !home.Contains("Det gick inte att hämta resultaten"), "Home renders published competitions without a false error state");
+var androidApp = await Render<Chagi.Web.Pages.AndroidApp>();
+Check(androidApp.Contains("drive.google.com/drive/folders/1wnubvz1ONDa-w2Dni7yU7gABe4A4dc89") && androidApp.Contains("<ol") && androidApp.Contains("Installera ändå") && androidApp.Contains("Tillåt från den här källan"), "Android page links the APK folder and explains installation warnings");
 var fighters = await Render<Chagi.Web.Pages.Fighters>();
 Check(fighters.Contains("Test Alpha") && fighters.Contains("Testklubb") && !fighters.Contains("fighter.Team"), "Fighter names and clubs are component values rather than literal binding expressions");
 Check(fighters.Contains(">TA</span>") && !fighters.Contains(">F</span>"), "Avatar initials come from the fighter name");
@@ -249,7 +251,7 @@ Check(error.Contains("role=\"alert\"") && error.Contains("Offline test") && erro
 var loading = await Render<DataStatus>(new() { ["Busy"] = true });
 Check(loading.Contains("role=\"status\"") && loading.Contains("Hämtar resultaten"), "Loading exposes an accessible status");
 var layout = await Render<MainLayout>();
-Check(layout.Contains("Hoppa till innehållet") && layout.Contains("aria-label=\"Huvudmeny\"") && layout.Contains("id=\"main\"") && layout.Contains("klubbar") && layout.Contains("poangligan") && layout.Contains("Poängligan"), "Layout exposes a skip link, named navigation, clubs and Poängligan entries");
+Check(layout.Contains("Hoppa till innehållet") && layout.Contains("aria-label=\"Huvudmeny\"") && layout.Contains("id=\"main\"") && layout.Contains("klubbar") && layout.Contains("poangligan") && layout.Contains("Poängligan") && layout.Contains("href=\"android\"") && layout.Contains("Android-app"), "Layout exposes a skip link and all main navigation entries");
 Console.WriteLine($"All {count} Razor rendering checks passed.");
 
 sealed class CheckNavigation : NavigationManager
