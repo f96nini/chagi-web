@@ -44,10 +44,12 @@ Check(home.Contains("<strong>1</strong><span>Totalt antal tävlingar") &&
     !home.Contains(">Senaste tävlingarna</span>"),
     "Home displays published totals instead of counts from the latest competitions");
 var androidApp = await Render<Chagi.Web.Pages.AndroidApp>();
-Check(androidApp.Contains("https://f96nini.github.io/chagi-files/chagi/downloads/Chagi-v2.7.apk") &&
+Check(androidApp.Contains("https://f96nini.github.io/chagi-files/chagi/downloads/Chagi-v2.8.apk") &&
     !androidApp.Contains("drive.google.com") && androidApp.Contains("<ol") &&
     androidApp.Contains("Installera ändå") && androidApp.Contains("Tillåt från den här källan"),
     "Android page links directly to the release APK and explains installation warnings");
+Check(androidApp.Contains("<time datetime=\"2026-12-06\">6 december 2026</time>"),
+    "Android page displays the release date next to the download");
 var fighters = await Render<Chagi.Web.Pages.Fighters>();
 Check(fighters.Contains("Test Alpha") && fighters.Contains("Testklubb") && !fighters.Contains("fighter.Team"), "Fighter names and clubs are component values rather than literal binding expressions");
 Check(fighters.Contains(">TA</span>") && !fighters.Contains(">F</span>"), "Avatar initials come from the fighter name");
