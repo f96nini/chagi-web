@@ -66,7 +66,7 @@ public sealed class ChagiDataSyncEngine(HttpClient client, Uri baseUri, string a
                 var path = LocalPath(current, file.Path);
                 if (!File.Exists(path)) { downloads.Add(file.Path); continue; }
                 var length = new FileInfo(path).Length;
-                var trusted = trigger == ChagiDataSyncTrigger.Automatic &&
+                var trusted = trigger != ChagiDataSyncTrigger.Manual &&
                     previousHashes.TryGetValue(file.Path, out var hash) && string.Equals(hash, file.Sha256, StringComparison.OrdinalIgnoreCase) &&
                     previous!.FileLengths.TryGetValue(file.Path, out var savedLength) && length == savedLength;
                 if (!trusted)

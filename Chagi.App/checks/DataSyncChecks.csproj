@@ -13,6 +13,7 @@
     <Compile Include="../WebConnection/ChagiDataSyncModels.cs" />
     <Compile Include="../WebConnection/SyncedDataStore.cs" />
     <Compile Include="../WebConnection/ForegroundSyncLoop.cs" />
+    <Compile Include="../WebConnection/CompetitionSyncSchedule.cs" />
     <Compile Include="../Services/Ui/ResultsDataRefreshService.cs" />
   </ItemGroup>
 </Project>

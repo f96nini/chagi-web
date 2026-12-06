@@ -17,7 +17,7 @@
                    FontAttributes="Bold"
                    FontSize="18" />
 
-            <Label Text="Appen söker automatiskt efter nya resultat vid start och återgång, högst en gång var 15:e minut medan appen används. Endast ändrade filer hämtas. Här kan du se senaste synkstatus och starta en synkning manuellt."
+            <Label Text="Appen söker efter nya resultat vid start och när du återgår till appen. På schemalagda tävlingsdagar kontrollerar den också ungefär var 15:e minut medan appen är öppen. Här kan du se senaste synkstatus och synka manuellt."
                    LineBreakMode="WordWrap" />
 
             <VerticalStackLayout Spacing="6">

@@ -1,7 +1,8 @@
 namespace ITF_Taekwondo_Gradering.WebConnection;
 
 public sealed class ForegroundSyncLoop(Func<CancellationToken, Task> check, TimeSpan interval,
-    Action<Exception>? onError = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
+    Action<Exception>? onError = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
+    Func<CancellationToken, Task>? onEnter = null)
 {
     readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     readonly object _gate = new();
@@ -31,11 +32,13 @@ public sealed class ForegroundSyncLoop(Func<CancellationToken, Task> check, Time
         try
         {
             await _delay(TimeSpan.FromMilliseconds(300), source.Token).ConfigureAwait(false);
+            var nextCheck = onEnter ?? check;
             while (!source.IsCancellationRequested)
             {
-                try { await check(source.Token).ConfigureAwait(false); }
+                try { await nextCheck(source.Token).ConfigureAwait(false); }
                 catch (OperationCanceledException) when (source.IsCancellationRequested) { break; }
                 catch (Exception ex) { onError?.Invoke(ex); }
+                nextCheck = check;
                 await _delay(interval, source.Token).ConfigureAwait(false);
             }
         }

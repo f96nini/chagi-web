@@ -11,7 +11,8 @@ public enum ChagiDataSyncOutcome
 public enum ChagiDataSyncTrigger
 {
     Automatic = 0,
-    Manual = 1
+    Manual = 1,
+    Foreground = 2
 }
 
 public sealed class ChagiDataSyncResult

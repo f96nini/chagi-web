@@ -5,14 +5,16 @@ namespace ITF_Taekwondo_Gradering.WebConnection;
 
 public static class ChagiDataSyncService
 {
-    static readonly Lazy<ChagiDataSyncEngine> Engine = new(() => new(
-        new HttpClient { Timeout = TimeSpan.FromSeconds(20) }, new Uri(ChagiVersion.BaseUrl), FileSystem.AppDataDirectory));
-    static readonly ChagiAppReleaseClient AppReleaseClient = new(
-        new HttpClient { Timeout = TimeSpan.FromSeconds(20) }, new Uri(ChagiVersion.BaseUrl));
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    static readonly Uri BaseUri = new(ChagiVersion.BaseUrl);
+    static readonly Lazy<ChagiDataSyncEngine> Engine = new(() => new(Http, BaseUri, FileSystem.AppDataDirectory));
+    static readonly ChagiAppReleaseClient AppReleaseClient = new(Http, BaseUri);
+    static readonly CompetitionSyncSchedule Schedule = new(Http, BaseUri);
     static readonly ForegroundSyncLoop Foreground = new(
-        token => Task.WhenAll(SyncAsync(ChagiDataSyncTrigger.Automatic, token), CheckForAppUpdateAsync(token)),
+        CheckWhileForegroundAsync,
         ChagiDataSyncEngine.AutomaticInterval,
-        error => AppDiagnostics.Log(error, "Automatisk datasynkning"));
+        error => AppDiagnostics.Log(error, "Automatisk datasynkning"),
+        onEnter: CheckOnForegroundEntryAsync);
     static DateTime _lastAppReleaseCheckUtc;
     static int _promptedVersionCode;
 
@@ -66,6 +68,27 @@ public static class ChagiDataSyncService
         });
 
     public static Task<ChagiDataSyncStatus> GetStatusAsync() => Engine.Value.GetStatusAsync();
+
+    static Task CheckOnForegroundEntryAsync(CancellationToken token)
+    {
+        _ = CheckForAppUpdateAsync(token);
+        return Task.WhenAll(SyncAsync(ChagiDataSyncTrigger.Foreground, token), RefreshScheduleAsync(token));
+    }
+
+    static Task CheckWhileForegroundAsync(CancellationToken token)
+    {
+        _ = CheckForAppUpdateAsync(token);
+        return Schedule.Includes(DateOnly.FromDateTime(DateTime.Today))
+            ? SyncAsync(ChagiDataSyncTrigger.Automatic, token)
+            : Task.CompletedTask;
+    }
+
+    static async Task RefreshScheduleAsync(CancellationToken token)
+    {
+        try { await Schedule.RefreshAsync(token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { AppDiagnostics.Log(ex, "Hämta tävlingsdagar för resultatsynkning"); }
+    }
 
     static async Task CheckForAppUpdateAsync(CancellationToken token)
     {

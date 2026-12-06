@@ -133,21 +133,43 @@ static async Task RunAsync()
     Check(migrated.Outcome == ChagiDataSyncOutcome.NoChange && server.Requests.Count == count + 1,
         "Existing installations adopt ETag/checksum metadata without downloading valid legacy data again");
 
+    count = server.Requests.Count;
+    await engine.SyncAsync(ChagiDataSyncTrigger.Foreground);
+    Check(server.Requests.Count == count + 1 && server.Requests[^1].Tag == server.ETag,
+        "Foreground entry checks the manifest even within fifteen minutes and reuses the ETag");
+
+    var schedule = new CompetitionSyncSchedule(client, new Uri("https://fixture.invalid/"));
+    var competitionDay = new DateOnly(2027, 2, 6);
+    server.Files["competition-sync-days.json"] = Encoding.UTF8.GetBytes("""{"dates":["2027-02-06","2027-02-07"]}""");
+    Check(!schedule.Includes(competitionDay), "No competition days are assumed before a schedule is loaded");
+    await schedule.RefreshAsync(default);
+    Check(schedule.Includes(competitionDay) && schedule.Includes(competitionDay.AddDays(1))
+        && !schedule.Includes(competitionDay.AddDays(-1)), "Only listed calendar dates enable periodic result checks");
+    server.Files["competition-sync-days.json"] = Encoding.UTF8.GetBytes("""{"dates":[]}""");
+    await schedule.RefreshAsync(default);
+    Check(!schedule.Includes(competitionDay), "A refreshed schedule can remove a previously listed day");
+
     var delays = new ControlledDelays();
     var loopChecks = 0;
-    var loop = new ForegroundSyncLoop(_ => { loopChecks++; return Task.CompletedTask; }, TimeSpan.FromMinutes(15), delay: delays.Delay);
+    var entries = 0;
+    var loop = new ForegroundSyncLoop(_ => { loopChecks++; return Task.CompletedTask; }, TimeSpan.FromMinutes(15),
+        delay: delays.Delay, onEnter: _ => { entries++; return Task.CompletedTask; });
     loop.SetForeground(true);
     loop.SetForeground(true);
     (await delays.Next()).Complete();
     var interval = await delays.Next();
-    Check(loopChecks == 1 && interval.Duration == TimeSpan.FromMinutes(15), "Duplicate activation events start only one foreground polling loop");
+    Check(entries == 1 && loopChecks == 0 && interval.Duration == TimeSpan.FromMinutes(15),
+        "Duplicate activation events run just one foreground entry check");
+    interval.Complete();
+    await delays.Next();
+    Check(entries == 1 && loopChecks == 1, "The interval uses the periodic callback");
     loop.SetForeground(false);
     await loop.Completion.WaitAsync(TimeSpan.FromSeconds(5));
     Check(loopChecks == 1 && loop.Token.IsCancellationRequested, "Backgrounding cancels the timer and leaves no running checks");
     loop.SetForeground(true);
     (await delays.Next()).Complete();
     await delays.Next();
-    Check(loopChecks == 2, "Resuming starts a new check, subject to the engine's persisted throttle");
+    Check(entries == 2 && loopChecks == 1, "Resuming runs the entry check again");
     loop.SetForeground(false);
     await loop.Completion;
 
