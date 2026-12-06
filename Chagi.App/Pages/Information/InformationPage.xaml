@@ -55,6 +55,14 @@ Brons = 1 poäng"
                     StrokeShape="RoundRectangle 12"
                     Padding="12">
                 <VerticalStackLayout Spacing="4">
+                    <Label Text="2.3"
+                           FontAttributes="Bold"
+                           FontSize="16" />
+                    <Label Text="Seniorer visas som egen åldersklass i tävlingsresultat och filter."
+                           LineBreakMode="WordWrap" />
+                    <Label Text="Klasser med både damer och herrar tolkas korrekt."
+                           LineBreakMode="WordWrap" />
+
                     <Label Text="2.2"
                            FontAttributes="Bold"
                            FontSize="16" />

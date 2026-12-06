@@ -7,5 +7,6 @@ namespace ITF_Taekwondo_Gradering.Models.Ranking
         Kadetter = 3,
         YngreJuniorer = 4,
         Juniorer = 5,
+        Seniorer = 6,
     }
 }

@@ -35,8 +35,19 @@ var count = 0;
 void Check(bool condition, string message) { if (!condition) throw new Exception(message); count++; Console.WriteLine("PASS: " + message); }
 var home = await Render<Chagi.Web.Pages.Home>();
 Check(home.Contains("Testcup") && !home.Contains("Det gick inte att hämta resultaten"), "Home renders published competitions without a false error state");
+Check(!home.Contains("FRÅN FÖRSTA START TILL PRISPALLEN") &&
+    home.Contains("chagi-results-banner-seniorer.jpg"),
+    "Home omits the requested slogan and shows the updated senior banner");
+Check(home.Contains("<strong>1</strong><span>Totalt antal tävlingar") &&
+    home.Contains("<strong>3</strong><span>Totalt antal fighters") &&
+    home.Contains("<strong>5</strong><span>Totalt antal medaljer") &&
+    !home.Contains(">Senaste tävlingarna</span>"),
+    "Home displays published totals instead of counts from the latest competitions");
 var androidApp = await Render<Chagi.Web.Pages.AndroidApp>();
-Check(androidApp.Contains("drive.google.com/drive/folders/1wnubvz1ONDa-w2Dni7yU7gABe4A4dc89") && androidApp.Contains("<ol") && androidApp.Contains("Installera ändå") && androidApp.Contains("Tillåt från den här källan"), "Android page links the APK folder and explains installation warnings");
+Check(androidApp.Contains("https://f96nini.github.io/chagi-files/chagi/downloads/Chagi-v2.3.apk") &&
+    !androidApp.Contains("drive.google.com") && androidApp.Contains("<ol") &&
+    androidApp.Contains("Installera ändå") && androidApp.Contains("Tillåt från den här källan"),
+    "Android page links directly to the release APK and explains installation warnings");
 var fighters = await Render<Chagi.Web.Pages.Fighters>();
 Check(fighters.Contains("Test Alpha") && fighters.Contains("Testklubb") && !fighters.Contains("fighter.Team"), "Fighter names and clubs are component values rather than literal binding expressions");
 Check(fighters.Contains(">TA</span>") && !fighters.Contains(">F</span>"), "Avatar initials come from the fighter name");
@@ -214,6 +225,28 @@ Check(jirugiTable.Rows.Select(row => row.Placement).SequenceEqual(new[] { 1, 2, 
     "Alicia Kroon does not receive a bronze when Jirugi publishes only gold and silver");
 var ranking = await Render<Chagi.Web.Pages.Ranking>();
 Check(ranking.Contains("Test Alpha") && ranking.Contains("Test Beta") && ranking.Contains("Kadetter") && ranking.Contains("Poängligan") && ranking.Contains("Sortera på") && ranking.Contains("Total Poäng") && ranking.Contains(">Klass</option>") && ranking.Contains(">Klubb</option>") && ranking.Contains(">Herrar</option>") && ranking.Contains(">Damer</option>") && ranking.Contains(">Herrar/Damer</option>") && !ranking.Contains("Säsong"), "Poängligan defaults to combined men and women and total points without a season filter");
+var seniorFighters = CompetitorResultsParser.Parse([
+    ("2025-10-25_fixture.txt", "Fixture\n2025-10-25\nTeststad\nSparring Herrar Seniorer GRÖN/BLÅ -87kg\n1. Jimmy Liew - Torslanda\n"),
+    ("2026-11-07_fixture.txt", "Fixture\n2026-11-07\nTeststad\nMönster Herrar Seniorer GRÖN/BLÅ\n1. Jimmy Liew - Torslanda\nSparring Herrar Seniorer GRÖN/BLÅ +87kg\n1. Jimmy Liew - Torslanda\nMönster Damer/Herrar Seniorer GUL\n1. Test Mixed - Testklubb\n")
+]);
+var jimmy = seniorFighters.Single(f => f.FullName == "Jimmy Liew");
+Check(jimmy.CurrentAgeClass == RankingAgeClassE.Seniorer &&
+    jimmy.LatestCompetitionAgeClass == RankingAgeClassE.Seniorer && jimmy.Results.Count == 3,
+    "Jimmy's published senior divisions retain all results and classify him as senior");
+var seniorCompetition = CompetitionCatalogService.BuildCatalog(seniorFighters)
+    .Single(c => c.CompetitionDate.Year == 2026);
+Check(seniorCompetition.Divisions.Count(d => d.AgeClass == RankingAgeClassE.Seniorer) == 3 &&
+    seniorCompetition.Divisions.Single(d => d.Division.Contains("Damer/Herrar")).IsMale == null &&
+    seniorFighters.Single(f => f.LastName == "Mixed").IsMale == null,
+    "Senior competition classes are filterable and mixed sex remains unspecified");
+Check(RankingDisplayService.BuildGroups(seniorFighters, true, CompetitionDisciplineE.Alla,
+        RankingAgeClassE.Seniorer, RankingSortMode.Class)
+    .SelectMany(group => group.Rows).Any(row => row.Entry.FullName == "Jimmy Liew") &&
+    RankingClassFilterService.ToDisplayName(RankingAgeClassE.Seniorer) == "Seniorer",
+    "The web age-class filter and ranking include senior fighters");
+Check(ranking.Contains(">Seniorer</option>") &&
+    (await Render<Chagi.Web.Pages.Fighters>()).Contains(">Seniorer</option>"),
+    "Ranking and fighter pages expose the senior age-class filter");
 var rankingFighters = data.Fighters.Select(f => new Competitor {
     Id = f.Id, FirstName = f.FirstName, LastName = f.LastName, Team = f.Team, IsMale = f.IsMale,
     CurrentAgeClass = f.CurrentAgeClass, LatestBelt = f.LatestBelt, Results = f.Results.ToList()
@@ -271,6 +304,9 @@ sealed class CheckStore : IDataSnapshotStore
 sealed class FixtureHandler : HttpMessageHandler
 {
     readonly byte[] text = Encoding.UTF8.GetBytes("Testcup\n2026-10-17\nTeststad\nMönster Pojkar Kadetter VIT\n1. Test Alpha - Testklubb\n2. Test Gamma - Testklubb\nSparring Pojkar Kadetter VIT\n1. Test Alpha - Testklubb\n2. Test Gamma - Testklubb\nMönster Flickor Kadetter VIT\n2. Test Beta - Testklubb\nSpec. Flickor Kadetter VIT\n0. Test Beta - Testklubb\nKross Pojkar Kadetter VIT\n0. Test Alpha - Testklubb\n0. Test Gamma - Testklubb\n");
+    readonly byte[] summary = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new PublishedSummary {
+        SourceVersion = "fixture", SourceUpdated = "fixture-updated",
+        CompetitionCount = 1, FighterCount = 3, MedalCount = 5 }));
     readonly byte[] matchIndex = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new[] { new MatchDataIndexEntry { CompetitionDate = new DateTime(2026, 10, 17), CompetitionName = "Testcup", File = "testcup.json" } }));
     readonly byte[] matches = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new[] { new DivisionMatch {
         Category = "Mönster Pojkar Kadetter VIT", Discipline = "PATTERN", MatchId = 10, MatchNumber = 1, Finished = 1,
@@ -294,12 +330,14 @@ sealed class FixtureHandler : HttpMessageHandler
     {
         var bytes = request.RequestUri!.AbsolutePath switch {
             "/manifest.json" => Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new ChagiDataManifest {
-                Version = "fixture", Files = [
+                Version = "fixture", Updated = "fixture-updated", Files = [
                     new() { Path = "results/2026-10-17_testcup.txt", Sha256 = Convert.ToHexString(SHA256.HashData(text)) },
+                    new() { Path = "summary.json", Sha256 = Convert.ToHexString(SHA256.HashData(summary)) },
                     new() { Path = "matches/index.json", Sha256 = Convert.ToHexString(SHA256.HashData(matchIndex)) },
                     new() { Path = "matches/testcup.json", Sha256 = Convert.ToHexString(SHA256.HashData(matches)) }]
             })),
             "/matches/index.json" => matchIndex,
+            "/summary.json" => summary,
             "/matches/testcup.json" => matches,
             _ => text
         };

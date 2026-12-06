@@ -22,7 +22,10 @@ public sealed class PublishedSnapshot
 
 public sealed record ResultsData(IReadOnlyList<Competitor> Fighters,
     IReadOnlyList<CompetitionCatalogEntry> Competitions, IReadOnlyList<CompetitionMatchHistory> MatchHistory, string? Version,
-    DateTime CheckedAtUtc, bool IsStale, bool LatestOnly, string? Notice);
+    DateTime CheckedAtUtc, bool IsStale, bool LatestOnly, string? Notice)
+{
+    public PublishedSummary? Summary { get; init; }
+}
 
 // Browser HTTP caching performs ETag/Last-Modified revalidation without custom
 // cross-origin request headers. The manifest/hash contract is shared with MAUI.
@@ -66,6 +69,9 @@ public sealed class PublishedResultsClient(HttpClient http, Uri baseUri, IDataSn
                         next.Files[file.Path] = saved;
                 foreach (var file in selected)
                     await DownloadAsync(next, file, token);
+                var summaryEntry = entries.SingleOrDefault(file => file.Path == "summary.json");
+                if (summaryEntry != null)
+                    await DownloadAsync(next, summaryEntry, token);
                 var indexEntry = entries.SingleOrDefault(f => f.Path == "matches/index.json");
                 if (indexEntry != null)
                 {
@@ -134,8 +140,12 @@ public sealed class PublishedResultsClient(HttpClient http, Uri baseUri, IDataSn
             }
         }
         var fighters = CompetitorResultsParser.Parse(results.Select(f => (f.Path, Text(Verified(f)))), history);
+        var summaryEntry = entries.SingleOrDefault(file => file.Path == "summary.json");
+        var summary = summaryEntry == null ? null : JsonSerializer.Deserialize<PublishedSummary>(Text(Verified(summaryEntry)));
+        if (summaryEntry != null && (summary == null || !summary.Matches(snapshot.Manifest)))
+            throw new InvalidDataException("Publicerad summering stämmer inte med manifestet.");
         return new(fighters, CompetitionCatalogService.BuildCatalog(fighters), history, snapshot.Manifest.Version,
-            snapshot.CheckedAtUtc, stale, latestOnly, notice);
+            snapshot.CheckedAtUtc, stale, latestOnly, notice) { Summary = summary };
     }
 
     static string Text(byte[] bytes) => Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');

@@ -8,6 +8,7 @@
 {
     <div class="filter-bar"><label class="search-field"><span class="sr-only">Sök namn eller klubb</span><span aria-hidden="true">⌕</span><input type="search" placeholder="Sök namn eller klubb…" @bind="search" @bind:event="oninput" @bind:after="ResetPage" /></label>
         <label>Klubb<select @bind="club" @bind:after="ResetPage"><option value="">Alla klubbar</option>@foreach (var c in Data.Fighters.Select(f => f.Team).Distinct().Order(SwedishNameComparer.Instance)) { <option>@c</option> }</select></label>
+        <label>Åldersklass<select @bind="age" @bind:after="ResetPage"><option value="">Alla klasser</option>@foreach (var ageClass in Enum.GetValues<RankingAgeClassE>()) { <option value="@ageClass">@RankingClassFilterService.ToDisplayName(ageClass)</option> }</select></label>
         <label>Sortera<select @bind="sort" @bind:after="ResetPage"><option value="name">Namn A–Ö</option><option value="points">Medaljpoäng</option></select></label>
     </div>
     <div class="section-heading compact"><h2>Alla fighters <span class="count-pill">@Filtered.Count</span></h2><span class="muted">Publicerad tävlingshistorik</span></div>
@@ -24,9 +25,9 @@
 }
 @code {
     [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
-    string search = "", club = "", sort = "name"; string? previousQuery; int page;
+    string search = "", club = "", age = "", sort = "name"; string? previousQuery; int page;
     protected override void OnParametersSet() { if (Query != previousQuery) { search = Query ?? ""; previousQuery = Query; page = 0; } }
-    List<Competitor> Filtered { get { var items = Data?.Fighters.Where(f => (club == "" || f.Team == club) && (f.FullName.Contains(search, StringComparison.OrdinalIgnoreCase) || f.Team.Contains(search, StringComparison.OrdinalIgnoreCase))) ?? []; return (sort == "points" ? items.OrderByDescending(f => f.TotalPoints).ThenBy(f => f.FullName, SwedishNameComparer.Instance) : items.OrderBy(f => f.FullName, SwedishNameComparer.Instance)).ToList(); } }
+    List<Competitor> Filtered { get { var items = Data?.Fighters.Where(f => (club == "" || f.Team == club) && (age == "" || f.CurrentAgeClass?.ToString() == age) && (f.FullName.Contains(search, StringComparison.OrdinalIgnoreCase) || f.Team.Contains(search, StringComparison.OrdinalIgnoreCase))) ?? []; return (sort == "points" ? items.OrderByDescending(f => f.TotalPoints).ThenBy(f => f.FullName, SwedishNameComparer.Instance) : items.OrderBy(f => f.FullName, SwedishNameComparer.Instance)).ToList(); } }
     void ResetPage() => page = 0;
-    void Clear() { search = ""; club = ""; page = 0; }
+    void Clear() { search = ""; club = ""; age = ""; page = 0; }
 }

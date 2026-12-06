@@ -182,7 +182,10 @@ namespace ITF_Taekwondo_Gradering.Logic
 
         static bool? ParseMaleDivision(string division)
         {
-            if (division.Contains("Flickor/Pojkar", StringComparison.OrdinalIgnoreCase))
+            if ((division.Contains("Flickor", StringComparison.OrdinalIgnoreCase) ||
+                 division.Contains("Damer", StringComparison.OrdinalIgnoreCase)) &&
+                (division.Contains("Pojkar", StringComparison.OrdinalIgnoreCase) ||
+                 division.Contains("Herrar", StringComparison.OrdinalIgnoreCase)))
                 return null;
 
             if (division.Contains("Pojkar", StringComparison.OrdinalIgnoreCase) ||
@@ -292,6 +295,9 @@ namespace ITF_Taekwondo_Gradering.Logic
             {
                 return RankingAgeClassE.Juniorer;
             }
+
+            if (division.Contains("Seniorer", StringComparison.OrdinalIgnoreCase))
+                return RankingAgeClassE.Seniorer;
 
             return null;
         }

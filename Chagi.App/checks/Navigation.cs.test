@@ -82,6 +82,11 @@ Check(!lifetime.Token.IsCancellationRequested && !lifetime.IsCurrent(firstVisit)
 
 var allClasses = Enum.GetValues<RankingAgeClassE>();
 Check(RankingClassFilterService.GetEnabledClasses().Count == allClasses.Length, "First launch enables every class");
+Preferences.Set("ranking_enabled_age_classes.v1", "YngreMiniorer,Miniorer,Kadetter,YngreJuniorer,Juniorer");
+typeof(RankingClassFilterService).GetField("_enabledClasses", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, null);
+Check(RankingClassFilterService.GetEnabledClasses().Contains(RankingAgeClassE.Seniorer) &&
+    Preferences.ContainsKey("ranking_enabled_age_classes.v2"),
+    "An existing all-classes selection gains seniors on upgrade");
 foreach (var ageClass in allClasses) RankingClassFilterService.SetEnabled(ageClass, false);
 Check(RankingClassFilterService.GetEnabledClasses().Count == 0, "The final checkbox can be unchecked without silently re-enabling it");
 typeof(RankingClassFilterService).GetField("_enabledClasses", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, null);
@@ -95,7 +100,7 @@ RankingClassFilterService.SetEnabled(allClasses[0], false);
 Check(snapshot.Count == 1 && RankingClassFilterService.GetEnabledClasses().Count == 0, "Background readers receive an independent class snapshot");
 Check(ResultsFilterSettings.DefaultGender == GenderFilterMode.All && ResultsFilterSettings.Discipline == CompetitionDisciplineE.Alla,
     "First launch defaults to H/D and all disciplines");
-var savedClasses = Preferences.Get("ranking_enabled_age_classes.v1", "missing");
+var savedClasses = Preferences.Get("ranking_enabled_age_classes.v2", "missing");
 Preferences.Set("results_gender_filter.v1", "Female");
 foreach (var discipline in Enum.GetValues<CompetitionDisciplineE>())
 {
@@ -103,7 +108,7 @@ foreach (var discipline in Enum.GetValues<CompetitionDisciplineE>())
     Check(ResultsFilterSettings.Discipline == discipline && ResultsFilterSettings.DefaultGender == GenderFilterMode.All,
         $"Discipline {discipline} persists while new gender filters default to H/D despite a previous saved gender");
 }
-Check(Preferences.Get("ranking_enabled_age_classes.v1", "missing") == savedClasses,
+Check(Preferences.Get("ranking_enabled_age_classes.v2", "missing") == savedClasses,
     "Saving result filters preserves an explicitly empty class selection");
 Preferences.Set("results_gender_filter.v1", "999");
 Preferences.Set("results_discipline_filter.v1", "outdated-value");

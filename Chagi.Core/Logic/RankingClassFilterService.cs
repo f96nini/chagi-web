@@ -4,7 +4,8 @@ namespace ITF_Taekwondo_Gradering.Logic
 {
     public static class RankingClassFilterService
     {
-        const string StorageKey = "ranking_enabled_age_classes.v1";
+        const string StorageKey = "ranking_enabled_age_classes.v2";
+        const string PreviousStorageKey = "ranking_enabled_age_classes.v1";
         static readonly object Sync = new();
         static HashSet<RankingAgeClassE>? _enabledClasses;
         static int _changeVersion;
@@ -21,16 +22,24 @@ namespace ITF_Taekwondo_Gradering.Logic
 
             try
             {
-                var raw = Chagi.Core.Storage.CorePreferences.Current.Get(StorageKey, string.Empty);
-                if (!Chagi.Core.Storage.CorePreferences.Current.ContainsKey(StorageKey))
+                var preferences = Chagi.Core.Storage.CorePreferences.Current;
+                var hasCurrentSelection = preferences.ContainsKey(StorageKey);
+                var hasPreviousSelection = preferences.ContainsKey(PreviousStorageKey);
+                if (!hasCurrentSelection && !hasPreviousSelection)
                 {
                     _enabledClasses = Enum.GetValues<RankingAgeClassE>().ToHashSet();
                     return _enabledClasses;
                 }
 
+                var raw = preferences.Get(hasCurrentSelection ? StorageKey : PreviousStorageKey, string.Empty);
+
                 // An explicitly saved empty selection differs from first launch.
                 if (string.IsNullOrWhiteSpace(raw))
-                    return _enabledClasses = new HashSet<RankingAgeClassE>();
+                {
+                    _enabledClasses = new HashSet<RankingAgeClassE>();
+                    if (!hasCurrentSelection) preferences.Set(StorageKey, string.Empty);
+                    return _enabledClasses;
+                }
 
                 var parsed = raw
                     .Split(',', StringSplitOptions.RemoveEmptyEntries)
@@ -39,9 +48,16 @@ namespace ITF_Taekwondo_Gradering.Logic
                     .Select(x => x!.Value)
                     .ToHashSet();
 
+                // Existing users who showed every former age class should see seniors too.
+                if (!hasCurrentSelection &&
+                    Enum.GetValues<RankingAgeClassE>().Where(x => x != RankingAgeClassE.Seniorer).All(parsed.Contains))
+                    parsed.Add(RankingAgeClassE.Seniorer);
+
                 _enabledClasses = parsed.Count > 0
                     ? parsed
                     : Enum.GetValues<RankingAgeClassE>().ToHashSet();
+                if (!hasCurrentSelection)
+                    preferences.Set(StorageKey, string.Join(",", _enabledClasses.OrderBy(x => x)));
             }
             catch
             {
@@ -83,6 +99,7 @@ namespace ITF_Taekwondo_Gradering.Logic
                 RankingAgeClassE.Kadetter => "Kadetter",
                 RankingAgeClassE.YngreJuniorer => "Yngre Juniorer",
                 RankingAgeClassE.Juniorer => "Juniorer",
+                RankingAgeClassE.Seniorer => "Seniorer",
                 _ => ageClass.ToString(),
             };
         }
@@ -96,6 +113,7 @@ namespace ITF_Taekwondo_Gradering.Logic
                 RankingAgeClassE.Kadetter => "Kadett",
                 RankingAgeClassE.YngreJuniorer => "Yngre Junior",
                 RankingAgeClassE.Juniorer => "Junior",
+                RankingAgeClassE.Seniorer => "Senior",
                 _ => ageClass.ToString(),
             };
         }
