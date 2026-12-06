@@ -44,7 +44,7 @@ Check(home.Contains("<strong>1</strong><span>Totalt antal tävlingar") &&
     !home.Contains(">Senaste tävlingarna</span>"),
     "Home displays published totals instead of counts from the latest competitions");
 var androidApp = await Render<Chagi.Web.Pages.AndroidApp>();
-Check(androidApp.Contains("https://f96nini.github.io/chagi-files/chagi/downloads/Chagi-v2.3.apk") &&
+Check(androidApp.Contains("https://f96nini.github.io/chagi-files/chagi/downloads/Chagi-v2.5.apk") &&
     !androidApp.Contains("drive.google.com") && androidApp.Contains("<ol") &&
     androidApp.Contains("Installera ändå") && androidApp.Contains("Tillåt från den här källan"),
     "Android page links directly to the release APK and explains installation warnings");
