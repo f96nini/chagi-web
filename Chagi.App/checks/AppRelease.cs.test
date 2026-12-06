@@ -1,0 +1,48 @@
+using System.Net;
+using System.Text;
+using ITF_Taekwondo_Gradering.WebConnection;
+
+var handler = new ReleaseServer();
+using var http = new HttpClient(handler);
+var checker = new ChagiAppReleaseClient(http, new Uri("https://f96nini.github.io/chagi-files/chagi/"));
+
+var update = await checker.CheckAsync(11);
+Check(update is { VersionCode: 12, VersionName: "2.5" } &&
+      update.DownloadUri.AbsoluteUri == "https://f96nini.github.io/chagi-files/chagi/downloads/Chagi-v2.5.apk",
+    "A newer Android build links to the published APK");
+Check(handler.LastPath == "/chagi-files/chagi/app-release.json" && handler.Revalidated,
+    "The release check reads its own uncached metadata file");
+Check(await checker.CheckAsync(12) == null && await checker.CheckAsync(13) == null,
+    "The installed or an older release never prompts for an update");
+
+handler.Body = """{"android":{"versionCode":13,"versionName":"2.6","apkPath":"../elsewhere.apk"}}""";
+try
+{
+    await checker.CheckAsync(12);
+    throw new Exception("An unsafe APK path was accepted.");
+}
+catch (InvalidDataException) { }
+Console.WriteLine("All app release checks passed.");
+
+static void Check(bool condition, string description)
+{
+    if (!condition) throw new Exception(description);
+    Console.WriteLine("PASS: " + description);
+}
+
+sealed class ReleaseServer : HttpMessageHandler
+{
+    public string Body = """{"android":{"versionCode":12,"versionName":"2.5","apkPath":"downloads/Chagi-v2.5.apk"}}""";
+    public string? LastPath;
+    public bool Revalidated;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+    {
+        LastPath = request.RequestUri?.AbsolutePath;
+        Revalidated = request.Headers.CacheControl?.NoCache == true;
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(Body, Encoding.UTF8, "application/json")
+        });
+    }
+}

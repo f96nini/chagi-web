@@ -1,4 +1,5 @@
 using ITF_Taekwondo_Gradering.Logic;
+using System.Globalization;
 
 namespace ITF_Taekwondo_Gradering.WebConnection;
 
@@ -6,9 +7,14 @@ public static class ChagiDataSyncService
 {
     static readonly Lazy<ChagiDataSyncEngine> Engine = new(() => new(
         new HttpClient { Timeout = TimeSpan.FromSeconds(20) }, new Uri(ChagiVersion.BaseUrl), FileSystem.AppDataDirectory));
+    static readonly ChagiAppReleaseClient AppReleaseClient = new(
+        new HttpClient { Timeout = TimeSpan.FromSeconds(20) }, new Uri(ChagiVersion.BaseUrl));
     static readonly ForegroundSyncLoop Foreground = new(
-        token => SyncAsync(ChagiDataSyncTrigger.Automatic, token), ChagiDataSyncEngine.AutomaticInterval,
+        token => Task.WhenAll(SyncAsync(ChagiDataSyncTrigger.Automatic, token), CheckForAppUpdateAsync(token)),
+        ChagiDataSyncEngine.AutomaticInterval,
         error => AppDiagnostics.Log(error, "Automatisk datasynkning"));
+    static DateTime _lastAppReleaseCheckUtc;
+    static int _promptedVersionCode;
 
     static bool _initialized;
     public static void Initialize()
@@ -60,4 +66,47 @@ public static class ChagiDataSyncService
         });
 
     public static Task<ChagiDataSyncStatus> GetStatusAsync() => Engine.Value.GetStatusAsync();
+
+    static async Task CheckForAppUpdateAsync(CancellationToken token)
+    {
+        if (!OperatingSystem.IsAndroid() ||
+            !int.TryParse(AppInfo.Current.BuildString, NumberStyles.None, CultureInfo.InvariantCulture, out var installedVersionCode))
+            return;
+
+        var now = DateTime.UtcNow;
+        if (now - _lastAppReleaseCheckUtc < ChagiDataSyncEngine.AutomaticInterval) return;
+        _lastAppReleaseCheckUtc = now;
+
+        try
+        {
+            var release = await AppReleaseClient.CheckAsync(installedVersionCode, token).ConfigureAwait(false);
+            if (release == null || token.IsCancellationRequested) return;
+
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                if (token.IsCancellationRequested || release.VersionCode <= _promptedVersionCode) return;
+                var page = Shell.Current?.CurrentPage;
+                if (page == null) return;
+
+                _promptedVersionCode = release.VersionCode;
+                var download = await page.DisplayAlert("Ny version av Chagi",
+                    $"Chagi {release.VersionName} finns att ladda ned. Vill du hämta den nu?",
+                    "Ladda ned", "Senare");
+                if (!download) return;
+
+                try
+                {
+                    if (!await Browser.Default.OpenAsync(release.DownloadUri, BrowserLaunchMode.External))
+                        await page.DisplayAlert("Nedladdningen kunde inte öppnas", "Försök igen senare.", "OK");
+                }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.Log(ex, "Öppna APK-nedladdning");
+                    await page.DisplayAlert("Nedladdningen kunde inte öppnas", "Försök igen senare.", "OK");
+                }
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { AppDiagnostics.Log(ex, "Kontrollera appversion"); }
+    }
 }
